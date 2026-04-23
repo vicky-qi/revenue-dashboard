@@ -8,23 +8,67 @@ st.set_page_config(page_title="E-Commerce Analytics", layout="wide", page_icon="
 
 st.markdown("""
 <style>
-    body, .stApp { background-color: #f8f9fb; }
+    body, .stApp { background-color: #f0f2f8; }
     .block-container { padding: 2rem 3rem; }
-    h1 { font-size: 1.8rem; font-weight: 700; color: #1a1a2e; }
+
+    /* ── Upload page ── */
+    .upload-header { text-align:center; padding: 2.5rem 0 1.5rem; }
+    .upload-header h2 { font-size: 2rem; font-weight: 800; color: #1a1a2e; margin:0; }
+    .upload-header p  { color: #888; margin-top: .4rem; font-size: .95rem; }
+
+    .upload-card {
+        background: white; border-radius: 16px;
+        border: 2px dashed #d0d5e8;
+        padding: 2.2rem 1.5rem 1.8rem;
+        text-align: center; min-height: 220px;
+    }
+    .upload-card .card-num {
+        font-size: .7rem; font-weight: 700; color: #aab;
+        text-transform: uppercase; letter-spacing: .1em; margin-bottom: .8rem;
+    }
+    .upload-card .card-icon { font-size: 2.4rem; margin-bottom: 1rem; }
+    .upload-card .file-status {
+        font-size: .72rem; font-weight: 700; color: #aab;
+        text-transform: uppercase; letter-spacing: .08em; margin-top: .5rem;
+    }
+    .file-ok { color: #22c55e !important; }
+
+    /* colour the uploader Browse button per card */
+    div[data-testid="stFileUploader"]:nth-of-type(1) label { display:none; }
+    section[data-testid="stFileUploaderDropzone"] { border: none !important; padding: 0 !important; background: transparent !important; }
+    section[data-testid="stFileUploaderDropzone"] > div:first-child { display: none; }  /* hide drag text */
+
+    /* uploader button per column — override via injected class */
+    .up-purple section[data-testid="stFileUploaderDropzone"] button,
+    .up-purple [data-testid="baseButton-secondary"] {
+        background: #eef0ff !important; color: #4f46e5 !important;
+        border: none !important; font-weight: 700 !important;
+        border-radius: 10px !important; width: 100% !important;
+    }
+    .up-green section[data-testid="stFileUploaderDropzone"] button,
+    .up-green [data-testid="baseButton-secondary"] {
+        background: #ecfdf5 !important; color: #059669 !important;
+        border: none !important; font-weight: 700 !important;
+        border-radius: 10px !important; width: 100% !important;
+    }
+    .up-orange section[data-testid="stFileUploaderDropzone"] button,
+    .up-orange [data-testid="baseButton-secondary"] {
+        background: #fff7ed !important; color: #ea580c !important;
+        border: none !important; font-weight: 700 !important;
+        border-radius: 10px !important; width: 100% !important;
+    }
+
+    /* ── Dashboard ── */
     .kpi-card {
-        background: white; border-radius: 12px; padding: 1.4rem 1.6rem;
-        box-shadow: 0 1px 4px rgba(0,0,0,0.08); text-align: center;
+        background: white; border-radius: 14px; padding: 1.4rem 1.6rem;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.07); text-align: center;
     }
-    .kpi-label { font-size: 0.78rem; color: #888; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.3rem; }
-    .kpi-value { font-size: 2rem; font-weight: 700; color: #1a1a2e; }
-    .kpi-sub   { font-size: 0.78rem; color: #aaa; margin-top: 0.2rem; }
+    .kpi-label { font-size: .75rem; color: #999; text-transform: uppercase; letter-spacing: .06em; margin-bottom: .3rem; }
+    .kpi-value { font-size: 1.9rem; font-weight: 800; color: #1a1a2e; }
+    .kpi-sub   { font-size: .73rem; color: #bbb; margin-top: .2rem; }
     .section-card {
-        background: white; border-radius: 12px; padding: 1.4rem 1.6rem;
-        box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 1.2rem;
-    }
-    .upload-box {
-        background: white; border-radius: 12px; padding: 2rem;
-        box-shadow: 0 1px 4px rgba(0,0,0,0.08); margin-bottom: 1rem;
+        background: white; border-radius: 14px; padding: 1.4rem 1.6rem;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.07); margin-bottom: 1.2rem;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -54,9 +98,6 @@ def col_picker(label, cols, detected, key, allow_none=False):
 PLOT_COLORS = ["#4361ee", "#06d6a0", "#f72585", "#fb8500", "#8338ec"]
 
 # ── Upload Section ────────────────────────────────────────────────────────────
-st.markdown("# 🛒 E-Commerce Analytics Dashboard")
-st.markdown("<p style='color:#888;margin-top:-0.8rem;margin-bottom:1rem;'>Upload your CSV files to generate the analytics dashboard.</p>", unsafe_allow_html=True)
-
 DATA_DIR = os.path.dirname(__file__)
 DEFAULT_FILES = {
     "orders":      "Copy of orders_rev_df.csv",
@@ -65,29 +106,89 @@ DEFAULT_FILES = {
     "customers":   "Copy of df_Customers.csv",
     "payments":    "Copy of df_Payments.csv",
 }
-
 use_defaults = all(os.path.exists(os.path.join(DATA_DIR, f)) for f in DEFAULT_FILES.values())
 
-with st.expander("📂 Upload Data Files", expanded=True):
-    st.markdown("Upload one or more CSV files. The dashboard auto-detects columns and adapts to your data.")
-    col_u1, col_u2, col_u3 = st.columns(3)
-    with col_u1:
-        f_main   = st.file_uploader("Main / Orders CSV",    type="csv", key="main")
-        f_items  = st.file_uploader("Order Items CSV (optional)", type="csv", key="items")
-    with col_u2:
-        f_prods  = st.file_uploader("Products CSV (optional)",    type="csv", key="prods")
-        f_cust   = st.file_uploader("Customers CSV (optional)",   type="csv", key="cust")
-    with col_u3:
-        f_pay    = st.file_uploader("Payments CSV (optional)",    type="csv", key="pay")
-        if use_defaults:
-            st.info("💡 No upload? Default demo data will be used.", icon="ℹ️")
+if "dashboard_ready" not in st.session_state:
+    st.markdown("""
+    <div class="upload-header">
+        <h2>Connect Your Datasets</h2>
+        <p>Upload your CSV files to enable the analytics dashboard.
+        {}
+        </p>
+    </div>
+    """.format("&nbsp; Demo data available — click Generate to try it." if use_defaults else ""),
+    unsafe_allow_html=True)
 
-    generate = st.button("🚀 Generate Analytics Dashboard", type="primary", use_container_width=True)
+    c1, c2, c3 = st.columns(3)
 
-if not generate and "dashboard_ready" not in st.session_state:
+    with c1:
+        st.markdown('<div class="upload-card"><div class="card-num">1. Orders File</div><div class="card-icon">📋</div>', unsafe_allow_html=True)
+        st.markdown('<div class="up-purple">', unsafe_allow_html=True)
+        f_main = st.file_uploader("Upload Orders", type="csv", key="main", label_visibility="collapsed")
+        st.markdown('</div>', unsafe_allow_html=True)
+        status1 = f'<div class="file-status file-ok">✓ {f_main.name}</div>' if f_main else '<div class="file-status">No File</div>'
+        st.markdown(status1 + '</div>', unsafe_allow_html=True)
+
+    with c2:
+        st.markdown('<div class="upload-card"><div class="card-num">2. Order Items File</div><div class="card-icon">🛍️</div>', unsafe_allow_html=True)
+        st.markdown('<div class="up-green">', unsafe_allow_html=True)
+        f_items = st.file_uploader("Upload Items", type="csv", key="items", label_visibility="collapsed")
+        st.markdown('</div>', unsafe_allow_html=True)
+        status2 = f'<div class="file-status file-ok">✓ {f_items.name}</div>' if f_items else '<div class="file-status">No File</div>'
+        st.markdown(status2 + '</div>', unsafe_allow_html=True)
+
+    with c3:
+        st.markdown('<div class="upload-card"><div class="card-num">3. Products File</div><div class="card-icon">📦</div>', unsafe_allow_html=True)
+        st.markdown('<div class="up-orange">', unsafe_allow_html=True)
+        f_prods = st.file_uploader("Upload Products", type="csv", key="prods", label_visibility="collapsed")
+        st.markdown('</div>', unsafe_allow_html=True)
+        status3 = f'<div class="file-status file-ok">✓ {f_prods.name}</div>' if f_prods else '<div class="file-status">No File</div>'
+        st.markdown(status3 + '</div>', unsafe_allow_html=True)
+
+    st.markdown("<br>", unsafe_allow_html=True)
+
+    # Optional extras collapsed
+    with st.expander("➕ Optional: Customers & Payments files"):
+        ce1, ce2 = st.columns(2)
+        with ce1:
+            f_cust = st.file_uploader("Customers CSV", type="csv", key="cust")
+        with ce2:
+            f_pay  = st.file_uploader("Payments CSV",  type="csv", key="pay")
+
+    _, btn_col, _ = st.columns([1, 2, 1])
+    with btn_col:
+        generate = st.button("Generate Analytics Dashboard", type="primary", use_container_width=True)
+
+else:
+    # Already generated — restore file widget state silently
+    f_main  = st.session_state.get("f_main")
+    f_items = st.session_state.get("f_items")
+    f_prods = st.session_state.get("f_prods")
+    f_cust  = st.session_state.get("f_cust")
+    f_pay   = st.session_state.get("f_pay")
+    generate = False
+
+if generate:
+    st.session_state["dashboard_ready"] = True
+    st.session_state["f_main"]  = f_main
+    st.session_state["f_items"] = f_items
+    st.session_state["f_prods"] = f_prods
+    st.session_state["f_cust"]  = f_cust
+    st.session_state["f_pay"]   = f_pay
+    st.rerun()
+
+if "dashboard_ready" not in st.session_state:
     st.stop()
 
-st.session_state["dashboard_ready"] = True
+# Back button + header
+back_col, title_col = st.columns([1, 8])
+with back_col:
+    if st.button("← Upload"):
+        for k in ["dashboard_ready","f_main","f_items","f_prods","f_cust","f_pay"]:
+            st.session_state.pop(k, None)
+        st.rerun()
+with title_col:
+    st.markdown("# 🛒 E-Commerce Analytics Dashboard")
 
 # ── Load data ─────────────────────────────────────────────────────────────────
 @st.cache_data
