@@ -66,6 +66,8 @@ footer { display: none; }
 .file-label-orange { background: #fffbeb; color: #b45309; }
 .file-status { font-size: .62rem; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:.1em; margin-top:.4rem; }
 .file-status.ok { color: #22c55e; }
+.row-badge { display:inline-block; margin-top:.35rem; font-size:.65rem; font-weight:700;
+    padding:.2rem .7rem; border-radius:999px; letter-spacing:.04em; }
 .gen-btn-wrap { text-align:center; margin-top: 2rem; }
 
 /* ── Dashboard ── */
@@ -135,6 +137,20 @@ def detect_col(cols, keywords, numeric_only=False, df_ref=None):
 def safe_sum(series):
     return pd.to_numeric(series, errors="coerce").sum()
 
+def file_status_html(f, color):
+    """Return the status HTML for an upload card."""
+    if f is None:
+        return '<div class="file-status">No File</div>'
+    try:
+        f.seek(0)
+        n = sum(1 for _ in f) - 1   # subtract header
+        f.seek(0)
+    except Exception:
+        n = "?"
+    return (f'<div class="file-status ok">✓ {f.name}</div>'
+            f'<div class="row-badge" style="background:{color}1a;color:{color}">'
+            f'{n:,} rows</div>')
+
 DATA_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT = {
     "orders":  "Copy of orders_rev_df.csv",
@@ -183,8 +199,7 @@ if not ready:
           </div>
     """, unsafe_allow_html=True)
     f_main = st.file_uploader("Upload Orders", type="csv", key="fu_main", label_visibility="collapsed")
-    f1_txt = f'<div class="file-status ok">✓ {f_main.name}</div>' if f_main else '<div class="file-status">No File</div>'
-    st.markdown(f'{f1_txt}</div>', unsafe_allow_html=True)
+    st.markdown(file_status_html(f_main, "#4f46e5") + '</div>', unsafe_allow_html=True)
 
     st.markdown("""
         <div class="upload-card">
@@ -196,8 +211,7 @@ if not ready:
           </div>
     """, unsafe_allow_html=True)
     f_items = st.file_uploader("Upload Items", type="csv", key="fu_items", label_visibility="collapsed")
-    f2_txt = f'<div class="file-status ok">✓ {f_items.name}</div>' if f_items else '<div class="file-status">No File</div>'
-    st.markdown(f'{f2_txt}</div>', unsafe_allow_html=True)
+    st.markdown(file_status_html(f_items, "#059669") + '</div>', unsafe_allow_html=True)
 
     st.markdown("""
         <div class="upload-card">
@@ -209,8 +223,7 @@ if not ready:
           </div>
     """, unsafe_allow_html=True)
     f_prods = st.file_uploader("Upload Products", type="csv", key="fu_prods", label_visibility="collapsed")
-    f3_txt = f'<div class="file-status ok">✓ {f_prods.name}</div>' if f_prods else '<div class="file-status">No File</div>'
-    st.markdown(f'{f3_txt}</div></div></div>', unsafe_allow_html=True)  # close cards + wrap
+    st.markdown(file_status_html(f_prods, "#d97706") + '</div></div></div>', unsafe_allow_html=True)
 
     # Optional files
     with st.expander("➕ Optional: Customers & Payments CSV"):
