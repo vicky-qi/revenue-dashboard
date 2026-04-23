@@ -158,7 +158,9 @@ if df_pay is not None and order_col in df.columns:
         pay_agg = df_pay.groupby(pay_order)[pay_val].sum().reset_index()
         pay_agg.columns = [order_col, "_payment_value"]
         df = df.merge(pay_agg, on=order_col, how="left")
-        if rev_col not in df.columns or df[rev_col].isna().all():
+        # Use _payment_value if rev_col is missing or has no convertible numeric data
+        if (rev_col not in df.columns or
+                pd.to_numeric(df[rev_col], errors="coerce").notna().sum() == 0):
             rev_col = "_payment_value"
 
 # Customers: merge city if separate customers file
@@ -210,6 +212,7 @@ if city_col and city_col != "— none —" and city_col in df.columns:
 with st.sidebar:
     st.markdown("### ⚙️ Controls")
     granularity = st.radio("Time granularity", ["Monthly", "Weekly"], horizontal=True)
+    date_range = None
     if has_date:
         valid_months = df["_month"].dropna()
         if len(valid_months) == 0:
@@ -217,7 +220,9 @@ with st.sidebar:
         else:
             min_d = valid_months.min().date()
             max_d = valid_months.max().date()
-            date_range = st.date_input("Date range", value=(min_d, max_d), min_value=min_d, max_value=max_d)
+            picked = st.date_input("Date range", value=(min_d, max_d), min_value=min_d, max_value=max_d)
+            # date_input returns a tuple only when both ends are selected
+            date_range = picked if isinstance(picked, (list, tuple)) and len(picked) == 2 else (min_d, max_d)
     if status_col and status_col != "— none —" and status_col in df.columns:
         statuses = ["All"] + sorted(df[status_col].dropna().unique().tolist())
         status_sel = st.selectbox("Status filter", statuses)
@@ -230,7 +235,7 @@ with st.sidebar:
 
 # Apply date & status filters
 filtered = df.copy()
-if has_date and "date_range" in dir():
+if has_date and date_range is not None:
     filtered = filtered[
         (filtered["_month"] >= pd.Timestamp(date_range[0])) &
         (filtered["_month"] <= pd.Timestamp(date_range[1]))
