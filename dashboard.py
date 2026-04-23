@@ -30,15 +30,21 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
-def detect_col(cols, keywords, exclude=None):
+def detect_col(cols, keywords, exclude=None, numeric_only=False, df_ref=None):
     """Return first column whose name contains any keyword (case-insensitive)."""
     for kw in keywords:
         for c in cols:
             if exclude and any(ex in c.lower() for ex in exclude):
                 continue
             if kw in c.lower():
+                if numeric_only and df_ref is not None:
+                    if not pd.api.types.is_numeric_dtype(pd.to_numeric(df_ref[c], errors="coerce")):
+                        continue
                 return c
     return None
+
+def safe_numeric_sum(series):
+    return pd.to_numeric(series, errors="coerce").sum()
 
 def col_picker(label, cols, detected, key, allow_none=False):
     options = (["— none —"] + list(cols)) if allow_none else list(cols)
@@ -120,7 +126,8 @@ with st.expander("🗂️ Column Mapping  ·  auto-detected — adjust if needed
                                detect_col(all_cols, ["order_id","order","id"]), "order_col")
     with m2:
         rev_col   = col_picker("Revenue / Amount column", all_cols,
-                               detect_col(all_cols, ["value","payment","revenue","price","amount","total"]), "rev_col")
+                               detect_col(all_cols, ["value","payment","revenue","price","amount","total"],
+                                          numeric_only=True, df_ref=df_main), "rev_col")
         cust_col  = col_picker("Customer ID column", all_cols,
                                detect_col(all_cols, ["customer_id","customer","user_id","user"]), "cust_col", allow_none=True)
     with m3:
@@ -236,7 +243,7 @@ time_label = "Month"  if granularity == "Monthly" else "Week"
 
 # ── KPI Cards ──────────────────────────────────────────────────────────────────
 st.markdown("---")
-total_rev    = filtered[rev_col].sum()            if rev_col in filtered.columns else 0
+total_rev    = safe_numeric_sum(filtered[rev_col]) if rev_col in filtered.columns else 0
 total_orders = filtered[order_col].nunique()       if order_col in filtered.columns else len(filtered)
 total_cust   = filtered[cust_col].nunique()        if cust_col and cust_col != "— none —" and cust_col in filtered.columns else "—"
 city_pct     = filtered["_is_highlight_city"].mean()*100 if "_is_highlight_city" in filtered.columns else None
@@ -244,7 +251,7 @@ avg_order    = total_rev / total_orders            if total_orders else 0
 
 kpi_cols = st.columns(5)
 kpis = [
-    ("Total Revenue",   f"R$ {total_rev:,.0f}" if isinstance(total_rev, float) else str(total_rev), "all time"),
+    ("Total Revenue",   f"R$ {float(total_rev):,.0f}", "all time"),
     ("Total Orders",    f"{total_orders:,}",     "unique orders"),
     ("Total Customers", f"{total_cust:,}" if isinstance(total_cust, int) else str(total_cust), "unique buyers"),
     (f"{city_filter.title()} %", f"{city_pct:.1f}%" if city_pct is not None else "—", "of customers"),
@@ -267,7 +274,9 @@ if has_date and rev_col in filtered.columns:
     metric_opt = st.selectbox("Metric", ["Revenue", "Order Count"], label_visibility="collapsed")
 
     if metric_opt == "Revenue":
-        trend = filtered.groupby(time_col)[rev_col].sum().reset_index()
+        trend = filtered.groupby(time_col).apply(
+            lambda g: pd.to_numeric(g[rev_col], errors="coerce").sum()
+        ).reset_index()
         trend.columns = [time_label, "Value"]
     else:
         trend = filtered.groupby(time_col)[order_col].nunique().reset_index()
