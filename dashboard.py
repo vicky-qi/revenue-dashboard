@@ -204,9 +204,13 @@ with st.sidebar:
     st.markdown("### ⚙️ Controls")
     granularity = st.radio("Time granularity", ["Monthly", "Weekly"], horizontal=True)
     if has_date:
-        min_d = df["_month"].min()
-        max_d = df["_month"].max()
-        date_range = st.date_input("Date range", value=(min_d, max_d), min_value=min_d, max_value=max_d)
+        valid_months = df["_month"].dropna()
+        if len(valid_months) == 0:
+            has_date = False
+        else:
+            min_d = valid_months.min().date()
+            max_d = valid_months.max().date()
+            date_range = st.date_input("Date range", value=(min_d, max_d), min_value=min_d, max_value=max_d)
     if status_col and status_col != "— none —" and status_col in df.columns:
         statuses = ["All"] + sorted(df[status_col].dropna().unique().tolist())
         status_sel = st.selectbox("Status filter", statuses)
@@ -219,7 +223,7 @@ with st.sidebar:
 
 # Apply date & status filters
 filtered = df.copy()
-if has_date:
+if has_date and "date_range" in dir():
     filtered = filtered[
         (filtered["_month"] >= pd.Timestamp(date_range[0])) &
         (filtered["_month"] <= pd.Timestamp(date_range[1]))
