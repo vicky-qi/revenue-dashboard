@@ -4,481 +4,457 @@ import plotly.express as px
 import plotly.graph_objects as go
 import os
 
-st.set_page_config(page_title="E-Commerce Analytics", layout="wide", page_icon="🛒")
+st.set_page_config(page_title="Logistics & Product Pro", layout="wide", page_icon="📊")
 
+# ── Global CSS — matches reference exactly ────────────────────────────────────
 st.markdown("""
 <style>
-    body, .stApp { background-color: #f0f2f8; }
-    .block-container { padding: 2rem 3rem; }
+/* Base */
+[data-testid="stAppViewContainer"] { background: #f8fafc; }
+[data-testid="stHeader"] { display: none; }
+footer { display: none; }
+.block-container { padding: 0 !important; max-width: 100% !important; }
 
-    /* ── Upload page ── */
-    .upload-header { text-align:center; padding: 2.5rem 0 1.5rem; }
-    .upload-header h2 { font-size: 2rem; font-weight: 800; color: #1a1a2e; margin:0; }
-    .upload-header p  { color: #888; margin-top: .4rem; font-size: .95rem; }
+/* ── Sticky top header ── */
+.top-header {
+    position: sticky; top: 0; z-index: 100;
+    background: white; border-bottom: 1px solid #e2e8f0;
+    padding: .9rem 1.5rem;
+    display: flex; align-items: center; justify-content: space-between;
+}
+.top-header .brand { display: flex; align-items: center; gap: .7rem; }
+.top-header .logo {
+    background: #4f46e5; border-radius: 8px; padding: 7px;
+    display: flex; align-items: center; justify-content: center;
+}
+.top-header h1 { font-size: 1.1rem; font-weight: 800; color: #1e293b; margin: 0; }
+.status-pill {
+    font-size: .65rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .08em; padding: .3rem .8rem; border-radius: 999px;
+    background: #f1f5f9; color: #64748b;
+    display: flex; align-items: center; gap: .4rem;
+}
+.pulse-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: #ef4444;
+    animation: pulse 1.5s infinite;
+}
+.pulse-dot.green { background: #22c55e; animation: none; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.2)} }
 
-    .upload-card {
-        background: white; border-radius: 16px;
-        border: 2px dashed #d0d5e8;
-        padding: 2.2rem 1.5rem 1.8rem;
-        text-align: center; min-height: 220px;
-    }
-    .upload-card .card-num {
-        font-size: .7rem; font-weight: 700; color: #aab;
-        text-transform: uppercase; letter-spacing: .1em; margin-bottom: .8rem;
-    }
-    .upload-card .card-icon { font-size: 2.4rem; margin-bottom: 1rem; }
-    .upload-card .file-status {
-        font-size: .72rem; font-weight: 700; color: #aab;
-        text-transform: uppercase; letter-spacing: .08em; margin-top: .5rem;
-    }
-    .file-ok { color: #22c55e !important; }
+/* ── Upload page ── */
+.upload-wrap { max-width: 860px; margin: 2.5rem auto; padding: 0 1.5rem; }
+.upload-title { text-align:center; margin-bottom: 2rem; }
+.upload-title h2 { font-size: 1.9rem; font-weight: 900; color: #1e293b; margin:0; }
+.upload-title p  { color: #94a3b8; font-size: .88rem; margin-top: .4rem; }
+.upload-cards { display: grid; grid-template-columns: repeat(3,1fr); gap: 1.2rem; }
+.upload-card {
+    background: white; border-radius: 24px;
+    border: 2px dashed #e2e8f0;
+    padding: 2rem 1.5rem; text-align: center;
+    transition: border-color .2s;
+}
+.upload-card:hover { border-color: #6366f1; }
+.card-num { font-size: .65rem; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:.1em; margin-bottom:.9rem; }
+.card-icon { font-size: 2.2rem; margin-bottom: 1rem; }
+.file-label {
+    display: inline-block; padding: .45rem 1.1rem;
+    border-radius: 12px; font-size: .82rem; font-weight: 700; cursor: pointer;
+    margin-bottom: .5rem;
+}
+.file-label-purple { background: #eef2ff; color: #4338ca; }
+.file-label-green  { background: #ecfdf5; color: #047857; }
+.file-label-orange { background: #fffbeb; color: #b45309; }
+.file-status { font-size: .62rem; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:.1em; margin-top:.4rem; }
+.file-status.ok { color: #22c55e; }
+.gen-btn-wrap { text-align:center; margin-top: 2rem; }
 
-    /* colour the uploader Browse button per card */
-    div[data-testid="stFileUploader"]:nth-of-type(1) label { display:none; }
-    section[data-testid="stFileUploaderDropzone"] { border: none !important; padding: 0 !important; background: transparent !important; }
-    section[data-testid="stFileUploaderDropzone"] > div:first-child { display: none; }  /* hide drag text */
+/* ── Dashboard ── */
+.dash-wrap  { max-width: 1280px; margin: 0 auto; padding: 1.5rem; }
 
-    /* uploader button per column — override via injected class */
-    .up-purple section[data-testid="stFileUploaderDropzone"] button,
-    .up-purple [data-testid="baseButton-secondary"] {
-        background: #eef0ff !important; color: #4f46e5 !important;
-        border: none !important; font-weight: 700 !important;
-        border-radius: 10px !important; width: 100% !important;
-    }
-    .up-green section[data-testid="stFileUploaderDropzone"] button,
-    .up-green [data-testid="baseButton-secondary"] {
-        background: #ecfdf5 !important; color: #059669 !important;
-        border: none !important; font-weight: 700 !important;
-        border-radius: 10px !important; width: 100% !important;
-    }
-    .up-orange section[data-testid="stFileUploaderDropzone"] button,
-    .up-orange [data-testid="baseButton-secondary"] {
-        background: #fff7ed !important; color: #ea580c !important;
-        border: none !important; font-weight: 700 !important;
-        border-radius: 10px !important; width: 100% !important;
-    }
+/* KPI cards */
+.kpi-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:1rem; margin-bottom:1.2rem; }
+.kpi-card {
+    background: white; border-radius: 16px; padding: 1.3rem 1.5rem;
+    border: 1px solid #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,.04);
+}
+.kpi-card.accent { background: #4f46e5; border-color: #4f46e5; }
+.kpi-label { font-size: .62rem; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:.1em; margin-bottom:.3rem; }
+.kpi-card.accent .kpi-label { color:#a5b4fc; }
+.kpi-value { font-size: 1.7rem; font-weight:900; color:#1e293b; }
+.kpi-card.accent .kpi-value { color: white; }
 
-    /* ── Dashboard ── */
-    .kpi-card {
-        background: white; border-radius: 14px; padding: 1.4rem 1.6rem;
-        box-shadow: 0 1px 4px rgba(0,0,0,0.07); text-align: center;
-    }
-    .kpi-label { font-size: .75rem; color: #999; text-transform: uppercase; letter-spacing: .06em; margin-bottom: .3rem; }
-    .kpi-value { font-size: 1.9rem; font-weight: 800; color: #1a1a2e; }
-    .kpi-sub   { font-size: .73rem; color: #bbb; margin-top: .2rem; }
-    .section-card {
-        background: white; border-radius: 14px; padding: 1.4rem 1.6rem;
-        box-shadow: 0 1px 4px rgba(0,0,0,0.07); margin-bottom: 1.2rem;
-    }
+/* Controls row */
+.controls-card {
+    background: white; border-radius: 16px; padding: 1.3rem 1.5rem;
+    border: 1px solid #f1f5f9; box-shadow: 0 1px 3px rgba(0,0,0,.04);
+    margin-bottom: 1.2rem;
+}
+.ctrl-label { font-size:.62rem; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:.1em; margin-bottom:.4rem; }
+
+/* Chart cards */
+.chart-grid { display:grid; grid-template-columns:1fr 1fr; gap:1.2rem; margin-bottom:1.2rem; }
+.chart-card {
+    background:white; border-radius:16px; padding:1.6rem;
+    border:1px solid #f1f5f9; box-shadow:0 1px 3px rgba(0,0,0,.04);
+}
+.chart-title { font-size:.65rem; font-weight:900; color:#1e293b; text-transform:uppercase; letter-spacing:.1em; margin-bottom:1rem; }
+
+/* Heatmap card */
+.heatmap-card {
+    background:white; border-radius:16px; padding:1.6rem;
+    border:1px solid #f1f5f9; box-shadow:0 1px 3px rgba(0,0,0,.04);
+    margin-bottom:1.2rem;
+}
+
+/* Override Streamlit widget chrome */
+[data-testid="stFileUploader"] { margin: 0 !important; }
+[data-testid="stFileUploader"] section { border:none !important; padding:0 !important; background:transparent !important; }
+[data-testid="stFileUploaderDropzoneInstructions"] { display:none !important; }
+[data-testid="stFileUploader"] label { display:none !important; }
+div.stSelectbox > label { font-size:.62rem !important; font-weight:700 !important; color:#94a3b8 !important; text-transform:uppercase !important; letter-spacing:.1em !important; }
+div.stSelectbox select, div.stSelectbox [data-baseweb="select"] {
+    border-radius:12px !important; border:1px solid #e2e8f0 !important;
+    background:#f8fafc !important; font-weight:700 !important; font-size:.85rem !important;
+}
+div.stRadio > label { font-size:.62rem !important; font-weight:700 !important; color:#94a3b8 !important; text-transform:uppercase !important; }
+[data-testid="stSidebar"] { display:none !important; }
 </style>
 """, unsafe_allow_html=True)
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
-def detect_col(cols, keywords, exclude=None, numeric_only=False, df_ref=None):
-    """Return first column whose name contains any keyword (case-insensitive)."""
+def detect_col(cols, keywords, numeric_only=False, df_ref=None):
     for kw in keywords:
         for c in cols:
-            if exclude and any(ex in c.lower() for ex in exclude):
-                continue
             if kw in c.lower():
                 if numeric_only and df_ref is not None:
-                    if not pd.api.types.is_numeric_dtype(pd.to_numeric(df_ref[c], errors="coerce")):
+                    if pd.to_numeric(df_ref[c], errors="coerce").notna().sum() == 0:
                         continue
                 return c
     return None
 
-def safe_numeric_sum(series):
+def safe_sum(series):
     return pd.to_numeric(series, errors="coerce").sum()
 
-def col_picker(label, cols, detected, key, allow_none=False):
-    options = (["— none —"] + list(cols)) if allow_none else list(cols)
-    default = options.index(detected) if detected in options else 0
-    return st.selectbox(label, options, index=default, key=key)
-
-PLOT_COLORS = ["#4361ee", "#06d6a0", "#f72585", "#fb8500", "#8338ec"]
-
-# ── Upload Section ────────────────────────────────────────────────────────────
-DATA_DIR = os.path.dirname(__file__)
-DEFAULT_FILES = {
-    "orders":      "Copy of orders_rev_df.csv",
-    "order_items": "Copy of df_OrderItems.csv",
-    "products":    "Copy of df_Products.csv",
-    "customers":   "Copy of df_Customers.csv",
-    "payments":    "Copy of df_Payments.csv",
+DATA_DIR = os.path.dirname(os.path.abspath(__file__))
+DEFAULT = {
+    "orders":  "Copy of orders_rev_df.csv",
+    "items":   "Copy of df_OrderItems.csv",
+    "products":"Copy of df_Products.csv",
+    "customers":"Copy of df_Customers.csv",
+    "payments":"Copy of df_Payments.csv",
 }
-use_defaults = all(os.path.exists(os.path.join(DATA_DIR, f)) for f in DEFAULT_FILES.values())
+has_demo = all(os.path.exists(os.path.join(DATA_DIR, f)) for f in DEFAULT.values())
 
-if "dashboard_ready" not in st.session_state:
-    st.markdown("""
-    <div class="upload-header">
-        <h2>Connect Your Datasets</h2>
-        <p>Upload your CSV files to enable the analytics dashboard.
-        {}
-        </p>
+# ── Header ────────────────────────────────────────────────────────────────────
+ready = "dashboard_ready" in st.session_state
+status_cls = "green" if ready else ""
+status_txt = "Dashboard Ready" if ready else "Waiting for files..."
+
+st.markdown(f"""
+<div class="top-header">
+  <div class="brand">
+    <div class="logo">
+      <svg width="20" height="20" fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/>
+        <path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/>
+      </svg>
     </div>
-    """.format("&nbsp; Demo data available — click Generate to try it." if use_defaults else ""),
-    unsafe_allow_html=True)
+    <h1>Logistics &amp; Product Pro</h1>
+  </div>
+  <div class="status-pill"><div class="pulse-dot {status_cls}"></div>{status_txt}</div>
+</div>
+""", unsafe_allow_html=True)
 
-    c1, c2, c3 = st.columns(3)
+# ── Upload page ───────────────────────────────────────────────────────────────
+if not ready:
+    st.markdown("""
+    <div class="upload-wrap">
+      <div class="upload-title">
+        <h2>Connect Your Datasets</h2>
+        <p>Upload all three CSV files to enable the master analytics view.</p>
+      </div>
+      <div class="upload-cards">
+        <div class="upload-card">
+          <div class="card-num">1. Orders File</div>
+          <div class="card-icon" style="color:#4f46e5">
+            <svg width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+          </div>
+    """, unsafe_allow_html=True)
+    f_main = st.file_uploader("Upload Orders", type="csv", key="fu_main", label_visibility="collapsed")
+    f1_txt = f'<div class="file-status ok">✓ {f_main.name}</div>' if f_main else '<div class="file-status">No File</div>'
+    st.markdown(f'{f1_txt}</div>', unsafe_allow_html=True)
 
-    with c1:
-        st.markdown('<div class="upload-card"><div class="card-num">1. Orders File</div><div class="card-icon">📋</div>', unsafe_allow_html=True)
-        st.markdown('<div class="up-purple">', unsafe_allow_html=True)
-        f_main = st.file_uploader("Upload Orders", type="csv", key="main", label_visibility="collapsed")
-        st.markdown('</div>', unsafe_allow_html=True)
-        status1 = f'<div class="file-status file-ok">✓ {f_main.name}</div>' if f_main else '<div class="file-status">No File</div>'
-        st.markdown(status1 + '</div>', unsafe_allow_html=True)
+    st.markdown("""
+        <div class="upload-card">
+          <div class="card-num">2. Order Items File</div>
+          <div class="card-icon" style="color:#059669">
+            <svg width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+            </svg>
+          </div>
+    """, unsafe_allow_html=True)
+    f_items = st.file_uploader("Upload Items", type="csv", key="fu_items", label_visibility="collapsed")
+    f2_txt = f'<div class="file-status ok">✓ {f_items.name}</div>' if f_items else '<div class="file-status">No File</div>'
+    st.markdown(f'{f2_txt}</div>', unsafe_allow_html=True)
 
-    with c2:
-        st.markdown('<div class="upload-card"><div class="card-num">2. Order Items File</div><div class="card-icon">🛍️</div>', unsafe_allow_html=True)
-        st.markdown('<div class="up-green">', unsafe_allow_html=True)
-        f_items = st.file_uploader("Upload Items", type="csv", key="items", label_visibility="collapsed")
-        st.markdown('</div>', unsafe_allow_html=True)
-        status2 = f'<div class="file-status file-ok">✓ {f_items.name}</div>' if f_items else '<div class="file-status">No File</div>'
-        st.markdown(status2 + '</div>', unsafe_allow_html=True)
+    st.markdown("""
+        <div class="upload-card">
+          <div class="card-num">3. Products File</div>
+          <div class="card-icon" style="color:#d97706">
+            <svg width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+            </svg>
+          </div>
+    """, unsafe_allow_html=True)
+    f_prods = st.file_uploader("Upload Products", type="csv", key="fu_prods", label_visibility="collapsed")
+    f3_txt = f'<div class="file-status ok">✓ {f_prods.name}</div>' if f_prods else '<div class="file-status">No File</div>'
+    st.markdown(f'{f3_txt}</div></div></div>', unsafe_allow_html=True)  # close cards + wrap
 
-    with c3:
-        st.markdown('<div class="upload-card"><div class="card-num">3. Products File</div><div class="card-icon">📦</div>', unsafe_allow_html=True)
-        st.markdown('<div class="up-orange">', unsafe_allow_html=True)
-        f_prods = st.file_uploader("Upload Products", type="csv", key="prods", label_visibility="collapsed")
-        st.markdown('</div>', unsafe_allow_html=True)
-        status3 = f'<div class="file-status file-ok">✓ {f_prods.name}</div>' if f_prods else '<div class="file-status">No File</div>'
-        st.markdown(status3 + '</div>', unsafe_allow_html=True)
+    # Optional files
+    with st.expander("➕ Optional: Customers & Payments CSV"):
+        oc1, oc2 = st.columns(2)
+        with oc1: f_cust = st.file_uploader("Customers CSV", type="csv", key="fu_cust")
+        with oc2: f_pay  = st.file_uploader("Payments CSV",  type="csv", key="fu_pay")
 
-    st.markdown("<br>", unsafe_allow_html=True)
+    _, gc, _ = st.columns([1.5, 2, 1.5])
+    with gc:
+        can_go = f_main or f_items or f_prods or has_demo
+        generate = st.button("Generate Analytics Dashboard", type="primary",
+                             use_container_width=True, disabled=not can_go)
 
-    # Optional extras collapsed
-    with st.expander("➕ Optional: Customers & Payments files"):
-        ce1, ce2 = st.columns(2)
-        with ce1:
-            f_cust = st.file_uploader("Customers CSV", type="csv", key="cust")
-        with ce2:
-            f_pay  = st.file_uploader("Payments CSV",  type="csv", key="pay")
-
-    _, btn_col, _ = st.columns([1, 2, 1])
-    with btn_col:
-        generate = st.button("Generate Analytics Dashboard", type="primary", use_container_width=True)
-
-else:
-    # Already generated — restore file widget state silently
-    f_main  = st.session_state.get("f_main")
-    f_items = st.session_state.get("f_items")
-    f_prods = st.session_state.get("f_prods")
-    f_cust  = st.session_state.get("f_cust")
-    f_pay   = st.session_state.get("f_pay")
-    generate = False
-
-if generate:
-    st.session_state["dashboard_ready"] = True
-    st.session_state["f_main"]  = f_main
-    st.session_state["f_items"] = f_items
-    st.session_state["f_prods"] = f_prods
-    st.session_state["f_cust"]  = f_cust
-    st.session_state["f_pay"]   = f_pay
-    st.rerun()
-
-if "dashboard_ready" not in st.session_state:
-    st.stop()
-
-# Back button + header
-back_col, title_col = st.columns([1, 8])
-with back_col:
-    if st.button("← Upload"):
-        for k in ["dashboard_ready","f_main","f_items","f_prods","f_cust","f_pay"]:
-            st.session_state.pop(k, None)
+    if generate:
+        st.session_state.update({
+            "dashboard_ready": True,
+            "fu_main": f_main, "fu_items": f_items, "fu_prods": f_prods,
+            "fu_cust": locals().get("f_cust"), "fu_pay": locals().get("f_pay"),
+        })
         st.rerun()
-with title_col:
-    st.markdown("# 🛒 E-Commerce Analytics Dashboard")
-
-# ── Load data ─────────────────────────────────────────────────────────────────
-@st.cache_data
-def read_csv(file_or_path, **kw):
-    if hasattr(file_or_path, "read"):
-        file_or_path.seek(0)
-    return pd.read_csv(file_or_path, **kw)
-
-def load_file(uploaded, default_name):
-    if uploaded:
-        return read_csv(uploaded)
-    path = os.path.join(DATA_DIR, default_name)
-    if os.path.exists(path):
-        return read_csv(path)
-    return None
-
-df_main  = load_file(f_main,  DEFAULT_FILES["orders"])
-df_items = load_file(f_items, DEFAULT_FILES["order_items"])
-df_prods = load_file(f_prods, DEFAULT_FILES["products"])
-df_cust  = load_file(f_cust,  DEFAULT_FILES["customers"])
-df_pay   = load_file(f_pay,   DEFAULT_FILES["payments"])
-
-if df_main is None:
-    st.error("Please upload at least a main / orders CSV file.")
     st.stop()
 
-all_cols = list(df_main.columns)
+# ── Restore uploaded files from session ───────────────────────────────────────
+f_main  = st.session_state.get("fu_main")
+f_items = st.session_state.get("fu_items")
+f_prods = st.session_state.get("fu_prods")
+f_cust  = st.session_state.get("fu_cust")
+f_pay   = st.session_state.get("fu_pay")
 
-# ── Column Mapping ─────────────────────────────────────────────────────────────
-with st.expander("🗂️ Column Mapping  ·  auto-detected — adjust if needed", expanded=False):
-    m1, m2, m3, m4 = st.columns(4)
-    with m1:
-        date_col  = col_picker("Date / Timestamp column", all_cols,
-                               detect_col(all_cols, ["timestamp","date","time","created","purchase"]), "date_col")
-        order_col = col_picker("Order ID column", all_cols,
-                               detect_col(all_cols, ["order_id","order","id"]), "order_col")
-    with m2:
-        rev_col   = col_picker("Revenue / Amount column", all_cols,
-                               detect_col(all_cols, ["value","payment","revenue","price","amount","total"],
-                                          numeric_only=True, df_ref=df_main), "rev_col")
-        cust_col  = col_picker("Customer ID column", all_cols,
-                               detect_col(all_cols, ["customer_id","customer","user_id","user"]), "cust_col", allow_none=True)
-    with m3:
-        city_col  = col_picker("City column", all_cols,
-                               detect_col(all_cols, ["city","location","region"]), "city_col", allow_none=True)
-        status_col= col_picker("Status column", all_cols,
-                               detect_col(all_cols, ["status"]), "status_col", allow_none=True)
-    with m4:
-        # For items/products: category col
-        item_cols = list(df_items.columns) if df_items is not None else []
-        prod_cols = list(df_prods.columns) if df_prods is not None else []
-        cat_source = col_picker(
-            "Category column (items or products table)",
-            item_cols + prod_cols + all_cols,
-            detect_col(item_cols + prod_cols + all_cols, ["category","product_category","type"]),
-            "cat_col", allow_none=True
-        )
-        city_filter = st.text_input("City to highlight", value="sao paulo")
+# ── Load CSVs ─────────────────────────────────────────────────────────────────
+@st.cache_data
+def read_csv(path_or_bytes):
+    if isinstance(path_or_bytes, str):
+        return pd.read_csv(path_or_bytes)
+    path_or_bytes.seek(0)
+    return pd.read_csv(path_or_bytes)
 
-# ── Merge supplementary tables ─────────────────────────────────────────────────
-df = df_main.copy()
+def load(uploaded, default_key):
+    if uploaded: return read_csv(uploaded)
+    p = os.path.join(DATA_DIR, DEFAULT[default_key])
+    return read_csv(p) if os.path.exists(p) else None
 
-# Payments: aggregate by order if a separate payments file exists
-if df_pay is not None and order_col in df.columns:
-    pay_order = detect_col(list(df_pay.columns), ["order_id","order"])
-    pay_val   = detect_col(list(df_pay.columns), ["value","payment","amount","price","total"])
-    if pay_order and pay_val:
-        pay_agg = df_pay.groupby(pay_order)[pay_val].sum().reset_index()
-        pay_agg.columns = [order_col, "_payment_value"]
-        df = df.merge(pay_agg, on=order_col, how="left")
-        # Use _payment_value if rev_col is missing or has no convertible numeric data
-        if (rev_col not in df.columns or
-                pd.to_numeric(df[rev_col], errors="coerce").notna().sum() == 0):
-            rev_col = "_payment_value"
+df_orders  = load(f_main,  "orders")
+df_items   = load(f_items, "items")
+df_prods   = load(f_prods, "products")
+df_cust    = load(f_cust,  "customers")
+df_pay     = load(f_pay,   "payments")
 
-# Customers: merge city if separate customers file
-if df_cust is not None and cust_col and cust_col != "— none —":
-    cust_id_col = detect_col(list(df_cust.columns), ["customer_id","customer","user_id"])
-    if cust_id_col and city_col and city_col != "— none —":
-        cust_city_col = detect_col(list(df_cust.columns), ["city","location"])
-        if cust_city_col:
-            df = df.merge(df_cust[[cust_id_col, cust_city_col]].rename(
-                columns={cust_id_col: cust_col, cust_city_col: "_city"}), on=cust_col, how="left")
-            city_col = "_city"
+if df_orders is None:
+    st.error("Could not load orders data.")
+    st.stop()
 
-# Category: build from items + products if available
-cat_col_resolved = None
-if df_items is not None:
-    item_order = detect_col(list(df_items.columns), ["order_id","order"])
-    item_prod  = detect_col(list(df_items.columns), ["product_id","product"])
-    if item_order and order_col in df.columns:
-        items_merged = df_items.copy()
-        if df_prods is not None and item_prod:
-            prod_id  = detect_col(list(df_prods.columns), ["product_id","product"])
-            cat_in_prods = detect_col(list(df_prods.columns), ["category","type"])
-            if prod_id and cat_in_prods:
-                items_merged = items_merged.merge(df_prods[[prod_id, cat_in_prods]], on=item_prod, how="left")
-                cat_col_resolved = cat_in_prods
-        elif cat_source and cat_source != "— none —" and cat_source in df_items.columns:
-            cat_col_resolved = cat_source
-        df_items_clean = items_merged.copy()
+all_cols = list(df_orders.columns)
 
-# Resolve category from main table if not from items
-if cat_col_resolved is None and cat_source and cat_source != "— none —" and cat_source in df.columns:
-    cat_col_resolved = cat_source
+# Detect columns
+date_col   = detect_col(all_cols, ["timestamp","purchase","date","time","created"])
+order_col  = detect_col(all_cols, ["order_id","order","id"])
+cust_col   = detect_col(all_cols, ["customer_id","customer"])
+status_col = detect_col(all_cols, ["status"])
+deliv_col  = detect_col(all_cols, ["delivered_timestamp","delivered"])
+estim_col  = detect_col(all_cols, ["estimated","estimate"])
 
-# ── Parse date ─────────────────────────────────────────────────────────────────
-if date_col in df.columns:
+# Merge payments
+df = df_orders.copy()
+rev_col = None
+if df_pay is not None and order_col:
+    po = detect_col(list(df_pay.columns), ["order_id","order"])
+    pv = detect_col(list(df_pay.columns), ["value","payment","amount","price","total"],
+                    numeric_only=True, df_ref=df_pay)
+    if po and pv:
+        agg = df_pay.groupby(po)[pv].sum().reset_index()
+        agg.columns = [order_col, "_rev"]
+        df = df.merge(agg, on=order_col, how="left")
+        rev_col = "_rev"
+if rev_col is None:
+    rev_col = detect_col(all_cols, ["price","revenue","amount","value","total"],
+                         numeric_only=True, df_ref=df)
+
+# Merge city from customers
+if df_cust is not None and cust_col:
+    cid = detect_col(list(df_cust.columns), ["customer_id","customer"])
+    cit = detect_col(list(df_cust.columns), ["city","location"])
+    if cid and cit:
+        df = df.merge(df_cust[[cid, cit]].rename(columns={cid: cust_col, cit: "_city"}),
+                      on=cust_col, how="left")
+
+# Parse date
+if date_col and date_col in df.columns:
     df[date_col] = pd.to_datetime(df[date_col], errors="coerce")
-    df["_month"]       = df[date_col].dt.to_period("M").dt.to_timestamp()
-    df["_week"]        = df[date_col].dt.to_period("W").dt.to_timestamp()
-    df["_hour"]        = df[date_col].dt.hour
-    df["_day_of_week"] = df[date_col].dt.day_name()
-    has_date = True
+    df["_month"]   = df[date_col].dt.to_period("M").dt.to_timestamp()
+    df["_week"]    = df[date_col].dt.to_period("W").dt.to_timestamp()
+    df["_hour"]    = df[date_col].dt.hour
+    df["_dow"]     = df[date_col].dt.day_name()
+    has_date = df["_month"].notna().any()
 else:
     has_date = False
 
-if city_col and city_col != "— none —" and city_col in df.columns:
-    df["_is_highlight_city"] = df[city_col].str.lower().str.strip() == city_filter.lower().strip()
+# Late deliveries
+if deliv_col and estim_col and deliv_col in df.columns and estim_col in df.columns:
+    df["_late"] = pd.to_datetime(df[deliv_col], errors="coerce") > \
+                  pd.to_datetime(df[estim_col], errors="coerce")
+else:
+    df["_late"] = False
 
-# ── Sidebar filters ────────────────────────────────────────────────────────────
-with st.sidebar:
-    st.markdown("### ⚙️ Controls")
-    granularity = st.radio("Time granularity", ["Monthly", "Weekly"], horizontal=True)
-    date_range = None
+# ── Dashboard controls (top of dash, not sidebar) ─────────────────────────────
+st.markdown('<div class="dash-wrap">', unsafe_allow_html=True)
+
+# Controls row
+st.markdown('<div class="controls-card"><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem">', unsafe_allow_html=True)
+cc1, cc2, cc3 = st.columns(3)
+with cc1:
+    metric_opt = st.selectbox("Metric Type", [
+        "Total Purchases (Count)", "Total Revenue (Sum)", "Late Deliveries (Count)"
+    ], label_visibility="visible")
+with cc2:
+    granularity = st.selectbox("Time Granularity", ["Monthly View", "Weekly View"], label_visibility="visible")
+with cc3:
+    date_col_sel = st.selectbox("Reference Date Column",
+        [c for c in all_cols if "date" in c.lower() or "time" in c.lower()] or all_cols,
+        label_visibility="visible")
+# Back button
+if st.button("← New Upload", key="back"):
+    for k in list(st.session_state.keys()): st.session_state.pop(k)
+    st.rerun()
+st.markdown('</div></div>', unsafe_allow_html=True)
+
+# ── KPI Cards ─────────────────────────────────────────────────────────────────
+total_rev   = safe_sum(df[rev_col]) if rev_col and rev_col in df.columns else 0
+total_ord   = df[order_col].nunique() if order_col else len(df)
+total_cust  = df[cust_col].nunique() if cust_col and cust_col in df.columns else 0
+late_count  = int(df["_late"].sum())
+
+st.markdown(f"""
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Late Deliveries</div>
+    <div class="kpi-value">{late_count:,}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Purchases</div>
+    <div class="kpi-value">{total_ord:,}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Customers</div>
+    <div class="kpi-value">{total_cust:,}</div>
+  </div>
+  <div class="kpi-card accent">
+    <div class="kpi-label">Total Revenue</div>
+    <div class="kpi-value">R$ {float(total_rev):,.0f}</div>
+  </div>
+</div>
+""", unsafe_allow_html=True)
+
+# ── Charts ────────────────────────────────────────────────────────────────────
+time_col   = "_month" if "Monthly" in granularity else "_week"
+time_label = "Month"  if "Monthly" in granularity else "Week"
+
+ch1, ch2 = st.columns(2)
+
+with ch1:
+    st.markdown('<div class="chart-card"><div class="chart-title">Trend Analysis</div>', unsafe_allow_html=True)
     if has_date:
-        valid_months = df["_month"].dropna()
-        if len(valid_months) == 0:
-            has_date = False
+        if "Revenue" in metric_opt:
+            trend = df.groupby(time_col).apply(
+                lambda g: pd.to_numeric(g[rev_col], errors="coerce").sum()
+            ).reset_index() if rev_col else pd.DataFrame()
+            y_label = "Revenue (R$)"
+        elif "Late" in metric_opt:
+            trend = df.groupby(time_col)["_late"].sum().reset_index()
+            y_label = "Late Orders"
         else:
-            min_d = valid_months.min().date()
-            max_d = valid_months.max().date()
-            picked = st.date_input("Date range", value=(min_d, max_d), min_value=min_d, max_value=max_d)
-            # date_input returns a tuple only when both ends are selected
-            date_range = picked if isinstance(picked, (list, tuple)) and len(picked) == 2 else (min_d, max_d)
-    if status_col and status_col != "— none —" and status_col in df.columns:
-        statuses = ["All"] + sorted(df[status_col].dropna().unique().tolist())
-        status_sel = st.selectbox("Status filter", statuses)
+            trend = df.groupby(time_col)[order_col].nunique().reset_index()
+            y_label = "Purchases"
+        if len(trend):
+            trend.columns = [time_label, y_label]
+            fig = px.line(trend, x=time_label, y=y_label, markers=True,
+                          color_discrete_sequence=["#4f46e5"], template="plotly_white")
+            fig.update_traces(line_width=2.5, marker_size=6,
+                              fill="tozeroy", fillcolor="rgba(79,70,229,0.08)")
+            fig.update_layout(margin=dict(l=0,r=0,t=5,b=0), hovermode="x unified",
+                              plot_bgcolor="white", paper_bgcolor="white")
+            st.plotly_chart(fig, use_container_width=True)
     else:
-        status_sel = "All"
-    if st.button("🔄 Reset All"):
-        for key in ["dashboard_ready"]:
-            st.session_state.pop(key, None)
-        st.rerun()
-
-# Apply date & status filters
-filtered = df.copy()
-if has_date and date_range is not None:
-    filtered = filtered[
-        (filtered["_month"] >= pd.Timestamp(date_range[0])) &
-        (filtered["_month"] <= pd.Timestamp(date_range[1]))
-    ]
-if status_sel != "All" and status_col in df.columns:
-    filtered = filtered[filtered[status_col] == status_sel]
-
-time_col  = "_month" if granularity == "Monthly" else "_week"
-time_label = "Month"  if granularity == "Monthly" else "Week"
-
-# ── KPI Cards ──────────────────────────────────────────────────────────────────
-st.markdown("---")
-total_rev    = safe_numeric_sum(filtered[rev_col]) if rev_col in filtered.columns else 0
-total_orders = filtered[order_col].nunique()       if order_col in filtered.columns else len(filtered)
-total_cust   = filtered[cust_col].nunique()        if cust_col and cust_col != "— none —" and cust_col in filtered.columns else "—"
-city_pct     = filtered["_is_highlight_city"].mean()*100 if "_is_highlight_city" in filtered.columns else None
-avg_order    = total_rev / total_orders            if total_orders else 0
-
-kpi_cols = st.columns(5)
-kpis = [
-    ("Total Revenue",   f"R$ {float(total_rev):,.0f}", "all time"),
-    ("Total Orders",    f"{total_orders:,}",     "unique orders"),
-    ("Total Customers", f"{total_cust:,}" if isinstance(total_cust, int) else str(total_cust), "unique buyers"),
-    (f"{city_filter.title()} %", f"{city_pct:.1f}%" if city_pct is not None else "—", "of customers"),
-    ("Avg Order Value", f"R$ {avg_order:,.2f}",  "per order"),
-]
-for col, (lbl, val, sub) in zip(kpi_cols, kpis):
-    with col:
-        st.markdown(f"""<div class="kpi-card">
-            <div class="kpi-label">{lbl}</div>
-            <div class="kpi-value">{val}</div>
-            <div class="kpi-sub">{sub}</div>
-        </div>""", unsafe_allow_html=True)
-
-st.markdown("<br>", unsafe_allow_html=True)
-
-# ── Trend Analysis ─────────────────────────────────────────────────────────────
-if has_date and rev_col in filtered.columns:
-    st.markdown('<div class="section-card">', unsafe_allow_html=True)
-    st.markdown("### 📈 Trend Analysis")
-    metric_opt = st.selectbox("Metric", ["Revenue", "Order Count"], label_visibility="collapsed")
-
-    if metric_opt == "Revenue":
-        trend = filtered.groupby(time_col).apply(
-            lambda g: pd.to_numeric(g[rev_col], errors="coerce").sum()
-        ).reset_index()
-        trend.columns = [time_label, "Value"]
-    else:
-        trend = filtered.groupby(time_col)[order_col].nunique().reset_index()
-        trend.columns = [time_label, "Value"]
-
-    fig_trend = px.line(trend, x=time_label, y="Value", markers=True,
-                        color_discrete_sequence=[PLOT_COLORS[0]], template="plotly_white")
-    fig_trend.update_traces(line_width=2.5, marker_size=6)
-    fig_trend.update_layout(hovermode="x unified", margin=dict(l=0,r=0,t=10,b=0),
-                            plot_bgcolor="white", paper_bgcolor="white")
-    st.plotly_chart(fig_trend, use_container_width=True)
+        st.info("No date column detected.")
     st.markdown('</div>', unsafe_allow_html=True)
 
-# ── Top Categories & City % ────────────────────────────────────────────────────
-ca, cb = st.columns(2)
-
-with ca:
-    st.markdown('<div class="section-card">', unsafe_allow_html=True)
-    st.markdown("### 🏆 Top Product Categories")
-
-    if cat_col_resolved and df_items is not None and item_order in df_items_clean.columns:
-        valid_ids = filtered[order_col].unique()
-        fi = df_items_clean[df_items_clean[item_order].isin(valid_ids)]
-        top_cats = (fi.groupby(cat_col_resolved)[item_order].count()
-                    .reset_index()
-                    .rename(columns={item_order: "Units Sold", cat_col_resolved: "Category"})
-                    .sort_values("Units Sold", ascending=True).tail(10))
-    elif cat_col_resolved and cat_col_resolved in filtered.columns:
-        top_cats = (filtered.groupby(cat_col_resolved)[order_col].count()
-                    .reset_index()
-                    .rename(columns={order_col: "Units Sold", cat_col_resolved: "Category"})
-                    .sort_values("Units Sold", ascending=True).tail(10))
+with ch2:
+    st.markdown('<div class="chart-card"><div class="chart-title">Top Product Categories</div>', unsafe_allow_html=True)
+    cat_col = None
+    cat_df  = None
+    if df_items is not None and df_prods is not None:
+        io = detect_col(list(df_items.columns), ["order_id","order"])
+        ip = detect_col(list(df_items.columns), ["product_id","product"])
+        pp = detect_col(list(df_prods.columns), ["product_id","product"])
+        pc = detect_col(list(df_prods.columns), ["category","type"])
+        if io and ip and pp and pc:
+            merged = df_items.merge(df_prods[[pp, pc]], left_on=ip, right_on=pp, how="left")
+            cat_df = (merged.groupby(pc)[io].count()
+                      .reset_index().rename(columns={io:"Count", pc:"Category"})
+                      .sort_values("Count", ascending=True).tail(10))
+            cat_col = "Category"
+    if cat_df is not None and len(cat_df):
+        fig2 = px.bar(cat_df, x="Count", y="Category", orientation="h",
+                      color="Count", color_continuous_scale=[[0,"#e0e7ff"],[1,"#4f46e5"]],
+                      template="plotly_white")
+        fig2.update_layout(coloraxis_showscale=False, margin=dict(l=0,r=0,t=5,b=0),
+                           plot_bgcolor="white", paper_bgcolor="white",
+                           yaxis_title="")
+        st.plotly_chart(fig2, use_container_width=True)
     else:
-        top_cats = None
-
-    if top_cats is not None and len(top_cats):
-        fig_cat = px.bar(top_cats, x="Units Sold", y="Category", orientation="h",
-                         color="Units Sold", color_continuous_scale="Blues", template="plotly_white")
-        fig_cat.update_layout(coloraxis_showscale=False, margin=dict(l=0,r=0,t=10,b=0),
-                              plot_bgcolor="white", paper_bgcolor="white",
-                              yaxis_title="Product Category Name")
-        st.plotly_chart(fig_cat, use_container_width=True)
-    else:
-        st.info("No category data found. Upload a Products or Items CSV with a category column.")
+        st.info("Upload Order Items + Products files to see categories.")
     st.markdown('</div>', unsafe_allow_html=True)
 
-with cb:
-    st.markdown('<div class="section-card">', unsafe_allow_html=True)
-    st.markdown(f"### 🏙️ % Customers from {city_filter.title()} by Month")
-
-    if "_is_highlight_city" in filtered.columns and has_date:
-        sp_monthly = (filtered.groupby("_month")
-                      .agg(total=(order_col,"count"), sp=("_is_highlight_city","sum"))
-                      .reset_index())
-        sp_monthly["City %"] = sp_monthly["sp"] / sp_monthly["total"] * 100
-        fig_sp = px.area(sp_monthly, x="_month", y="City %",
-                         color_discrete_sequence=[PLOT_COLORS[1]], template="plotly_white")
-        fig_sp.update_layout(hovermode="x unified", margin=dict(l=0,r=0,t=10,b=0),
-                             xaxis_title="Month", yaxis_title="City %",
-                             plot_bgcolor="white", paper_bgcolor="white")
-        fig_sp.update_yaxes(ticksuffix="%")
-        st.plotly_chart(fig_sp, use_container_width=True)
-    else:
-        st.info("No city column detected. Set a City column in Column Mapping above.")
-    st.markdown('</div>', unsafe_allow_html=True)
-
-# ── Customer Ordering Heatmap ──────────────────────────────────────────────────
-if has_date and "_hour" in filtered.columns and "_day_of_week" in filtered.columns:
-    st.markdown('<div class="section-card">', unsafe_allow_html=True)
-    st.markdown("### 🗓️ Customer Ordering Heatmap  ·  Hour of Day × Day of Week")
+# ── Heatmap ────────────────────────────────────────────────────────────────────
+st.markdown('<div class="heatmap-card"><div class="chart-title">Customer Ordering Heatmap</div>', unsafe_allow_html=True)
+if has_date and "_hour" in df.columns and "_dow" in df.columns:
     day_order = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]
-    hmap = (filtered.groupby(["_day_of_week","_hour"])[order_col].count()
-            .reset_index().rename(columns={order_col:"Orders"}))
-    pivot = (hmap.pivot(index="_day_of_week", columns="_hour", values="Orders")
-             .reindex([d for d in day_order if d in hmap["_day_of_week"].values])
-             .fillna(0))
-    fig_heat = go.Figure(go.Heatmap(
+    hmap = (df.groupby(["_dow","_hour"])[order_col].count()
+              .reset_index().rename(columns={order_col:"Orders"}))
+    pivot = (hmap.pivot(index="_dow", columns="_hour", values="Orders")
+                 .reindex([d for d in day_order if d in hmap["_dow"].values])
+                 .fillna(0))
+    fig3 = go.Figure(go.Heatmap(
         z=pivot.values,
-        x=[f"{h:02d}:00" for h in pivot.columns],
+        x=[f"{h:02d}" for h in range(24)],
         y=pivot.index.tolist(),
-        colorscale="Blues", hoverongaps=False,
-        hovertemplate="Day: %{y}<br>Hour: %{x}<br>Orders: %{z}<extra></extra>",
+        colorscale=[[0,"#eef2ff"],[0.5,"#818cf8"],[1,"#3730a3"]],
+        hoverongaps=False,
+        hovertemplate="Day: %{y}<br>Hour: %{x}:00<br>Orders: %{z}<extra></extra>",
+        showscale=False,
     ))
-    fig_heat.update_layout(template="plotly_white", xaxis_title="Hour of Day",
-                           margin=dict(l=0,r=0,t=10,b=0),
-                           plot_bgcolor="white", paper_bgcolor="white", height=300)
-    st.plotly_chart(fig_heat, use_container_width=True)
-    st.markdown('</div>', unsafe_allow_html=True)
+    fig3.update_layout(
+        template="plotly_white", height=260,
+        margin=dict(l=0,r=0,t=5,b=0),
+        xaxis=dict(title="Hour of Day", tickmode="array",
+                   tickvals=list(range(24)), ticktext=[f"{h:02d}" for h in range(24)],
+                   tickfont=dict(size=9, color="#94a3b8")),
+        yaxis=dict(tickfont=dict(size=10, color="#64748b")),
+        plot_bgcolor="white", paper_bgcolor="white",
+    )
+    st.plotly_chart(fig3, use_container_width=True)
+else:
+    st.info("No timestamp data found for heatmap.")
+st.markdown('</div>', unsafe_allow_html=True)
 
-# ── Sales by Month table (optional) ───────────────────────────────────────────
-if has_date and rev_col in filtered.columns:
-    with st.expander("📋 View raw monthly summary table"):
-        summary = (filtered.groupby("_month")
-                   .agg(**{"Orders": (order_col,"nunique"), "Revenue (R$)": (rev_col,"sum")})
-                   .reset_index().rename(columns={"_month":"Month"}))
-        summary["Month"] = summary["Month"].dt.strftime("%b %Y")
-        st.dataframe(summary, use_container_width=True)
-
-st.markdown("<p style='text-align:center;color:#ccc;font-size:0.75rem;margin-top:2rem;'>Built with Streamlit & Plotly · Upload any CSV to get started</p>", unsafe_allow_html=True)
+st.markdown('</div>', unsafe_allow_html=True)  # close dash-wrap
+st.markdown("<p style='text-align:center;color:#cbd5e1;font-size:.72rem;padding:1rem'>Logistics & Product Pro · Built with Streamlit</p>", unsafe_allow_html=True)
